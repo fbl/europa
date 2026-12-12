@@ -192,6 +192,8 @@ main {
 .country-marker.done-correct { fill: var(--done-correct); }
 .country-marker.done-wrong { fill: var(--done-wrong); }
 .country-marker.click-mode { cursor: pointer; }
+.country-path.srs-learned { fill: var(--done-correct); opacity: .6; }
+.country-marker.srs-learned { fill: var(--done-correct); opacity: .6; }
 
 #quiz-panel {
   width: 340px;
@@ -789,7 +791,14 @@ function setClickMode(on) {
 }
 function resetMapStyles() {
   svg.selectAll('.country-path, .country-marker')
-    .classed('highlighted done-correct done-wrong click-mode', false);
+    .classed('highlighted done-correct done-wrong click-mode srs-learned', false);
+}
+
+function showSrsOnMap(boxes) {
+  activeLanden.forEach(l => {
+    const learned = srsGetBox(boxes, l.code) >= MAX_BOX;
+    svg.selectAll(`[data-num="${l.num}"]`).classed('srs-learned', learned);
+  });
 }
 
 /* ── state ── */
@@ -870,6 +879,7 @@ function startQuiz() {
   if (state.mode === 'click') {
     state.roundSize = activeLanden.length;
     setClickMode(true);
+    showSrsOnMap(state.boxes);
     showScreen('screen-click-idle');
     updateScore();
   } else {
@@ -991,7 +1001,10 @@ function checkAnswer() {
   document.getElementById('btn-check').style.display = 'none';
   document.getElementById('btn-next').style.display = 'block';
 
-  if (isClick) state.clickAnswered.add(c.num);
+  if (isClick) {
+    state.clickAnswered.add(c.num);
+    showSrsOnMap(state.boxes);
+  }
   updateScore();
 }
 
