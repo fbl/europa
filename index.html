@@ -1243,7 +1243,7 @@ function checkWhereIs(clickedNum) {
     fb.textContent = curBox + 1 >= MAX_BOX ? 'Juist! ✓ Geleerd!' : 'Juist!';
     fb.className = 'feedback show correct';
     markCountry(c.num, true);
-    setTimeout(() => { if (state.answered) nextWhereIs(); }, 800);
+    setTimeout(() => { if (state.answered) nextWhereIs(); }, 1200);
   } else {
     state.streak = 0;
     srsSetBox(state.boxes, c.code, 0);
@@ -1368,7 +1368,7 @@ function checkAnswer() {
 
   if (allCorrect && !isClick) {
     document.getElementById('btn-next').style.display = 'none';
-    setTimeout(() => { if (state.answered) nextQuestion(); }, 800);
+    setTimeout(() => { if (state.answered) nextQuestion(); }, 1200);
   } else {
     document.getElementById('btn-next').style.display = 'block';
   }
