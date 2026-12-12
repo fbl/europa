@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Europa Quiz</title>
+<meta name="claude:search" content="Interactieve aardrijkskundequiz over Europese landen en hoofdsteden. Drie modi: hoofdsteden raden, land en hoofdstad invullen, of zelf landen aanklikken op de kaart. Toont vlaggen en scoort je antwoorden.">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+/* -- tokens -- */
+:root {
+  --bg: #eef1f8;
+  --bg-deep: #dde3f0;
+  --surface: #ffffff;
+  --surface-alt: #f4f6fb;
+  --text: #1b2142;
+  --text-muted: #636b8a;
+  --accent: #d97722;
+  --accent-hover: #c26818;
+  --accent-light: #fdf0e2;
+  --success: #1a8f4a;
+  --success-light: #e3f5ec;
+  --error: #c03030;
+  --error-light: #fce8e8;
+  --country-fill: #cdd3e4;
+  --country-stroke: #9aa2bd;
+  --country-hover: #b0b8d2;
+  --highlight: #f5a623;
+  --highlight-stroke: #c77d10;
+  --done-correct: #a3ddb8;
+  --done-wrong: #f0b0b0;
+  --radius: 10px;
+  --shadow: 0 2px 12px rgba(27,33,66,.08);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1219;
+  --bg-deep: #181d28;
+  --surface: #1e2433;
+  --surface-alt: #262d3f;
+  --text: #e1e6f0;
+  --text-muted: #8891a8;
+  --accent: #eda940;
+  --accent-hover: #d9952e;
+  --accent-light: #2e2518;
+  --success: #3cc06e;
+  --success-light: #152e1f;
+  --error: #e05555;
+  --error-light: #2e1818;
+  --country-fill: #2a3148;
+  --country-stroke: #3d4660;
+  --country-hover: #3a4260;
+  --highlight: #f5a623;
+  --highlight-stroke: #c77d10;
+  --done-correct: #1f4a30;
+  --done-wrong: #4a1f1f;
+  --radius: 10px;
+  --shadow: 0 2px 16px rgba(0,0,0,.3);
+  color-scheme: dark;
+}}
+:root[data-theme="dark"] {
+  --bg: #0f1219;
+  --bg-deep: #181d28;
+  --surface: #1e2433;
+  --surface-alt: #262d3f;
+  --text: #e1e6f0;
+  --text-muted: #8891a8;
+  --accent: #eda940;
+  --accent-hover: #d9952e;
+  --accent-light: #2e2518;
+  --success: #3cc06e;
+  --success-light: #152e1f;
+  --error: #e05555;
+  --error-light: #2e1818;
+  --country-fill: #2a3148;
+  --country-stroke: #3d4660;
+  --country-hover: #3a4260;
+  --highlight: #f5a623;
+  --highlight-stroke: #c77d10;
+  --done-correct: #1f4a30;
+  --done-wrong: #4a1f1f;
+  --radius: 10px;
+  --shadow: 0 2px 16px rgba(0,0,0,.3);
+  color-scheme: dark;
+}
+
+/* -- reset & base -- */
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  font-family: 'Nunito', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* -- layout -- */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--bg-deep);
+  box-shadow: var(--shadow);
+  flex-shrink: 0;
+  z-index: 10;
+}
+header h1 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+.mode-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 3px;
+}
+.mode-tab {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s;
+}
+.mode-tab:hover { color: var(--text); background: var(--surface-alt); }
+.mode-tab.active { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+
+main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* -- map -- */
+#map-panel {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--bg-deep);
+  min-width: 0;
+  position: relative;
+}
+#map-panel svg {
+  width: 100%;
+  height: 100%;
+}
+.country-path {
+  fill: var(--country-fill);
+  stroke: var(--country-stroke);
+  stroke-width: .5;
+  cursor: default;
+  transition: fill .2s;
+}
+.country-path:hover { fill: var(--country-hover); }
+.country-path.highlighted {
+  fill: var(--highlight);
+  stroke: var(--highlight-stroke);
+  stroke-width: 1.5;
+}
+.country-path.done-correct { fill: var(--done-correct); }
+.country-path.done-wrong { fill: var(--done-wrong); }
+.country-path.click-mode { cursor: pointer; }
+.country-path.click-mode:hover { fill: var(--country-hover); stroke-width: 1; }
+.country-marker {
+  fill: var(--country-fill);
+  stroke: var(--country-stroke);
+  stroke-width: 1;
+  cursor: default;
+  transition: fill .2s;
+}
+.country-marker.highlighted { fill: var(--highlight); stroke: var(--highlight-stroke); stroke-width: 2; }
+.country-marker.done-correct { fill: var(--done-correct); }
+.country-marker.done-wrong { fill: var(--done-wrong); }
+.country-marker.click-mode { cursor: pointer; }
+
+#tooltip {
+  position: absolute;
+  background: var(--surface);
+  color: var(--text);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: .78rem;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .15s;
+  z-index: 20;
+  white-space: nowrap;
+}
+
+/* -- quiz panel -- */
+#quiz-panel {
+  width: 340px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--bg-deep);
+  overflow-y: auto;
+}
+.quiz-inner {
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  flex: 1;
+}
+
+/* -- start screen -- */
+.screen { display: none; flex-direction: column; gap: 16px; }
+.screen.active { display: flex; }
+
+.flag-display {
+  font-size: 4rem;
+  line-height: 1;
+  text-align: center;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.12));
+}
+.question-label {
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.country-name-display {
+  font-size: 1.4rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: -.01em;
+}
+
+.input-group { display: flex; flex-direction: column; gap: 6px; }
+.input-group label {
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.input-group input {
+  padding: 10px 14px;
+  border: 2px solid var(--bg-deep);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-alt);
+  outline: none;
+  transition: border-color .15s;
+}
+.input-group input:focus { border-color: var(--accent); }
+.input-group input.correct { border-color: var(--success); background: var(--success-light); }
+.input-group input.wrong { border-color: var(--error); background: var(--error-light); }
+
+.btn {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: .95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .15s;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary:disabled { opacity: .5; cursor: default; }
+.btn-secondary {
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--bg-deep);
+}
+.btn-secondary:hover { background: var(--bg-deep); }
+
+.feedback {
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: .9rem;
+  font-weight: 600;
+  text-align: center;
+  display: none;
+}
+.feedback.show { display: block; }
+.feedback.correct { background: var(--success-light); color: var(--success); }
+.feedback.wrong { background: var(--error-light); color: var(--error); }
+
+/* -- score -- */
+.score-bar {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--bg-deep);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: .85rem;
+}
+.score-row .label { color: var(--text-muted); font-weight: 600; }
+.score-row .value { font-weight: 800; }
+.progress-track {
+  height: 6px;
+  background: var(--bg-deep);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width .3s ease;
+  width: 0%;
+}
+
+/* -- summary -- */
+.summary-score {
+  font-size: 3rem;
+  font-weight: 800;
+  text-align: center;
+  color: var(--accent);
+}
+.summary-label {
+  text-align: center;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.wrong-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.wrong-item {
+  padding: 8px 12px;
+  background: var(--error-light);
+  border-radius: 6px;
+  font-size: .85rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wrong-item .wi-flag { font-size: 1.2rem; }
+.wrong-item .wi-text { flex: 1; }
+.wrong-item .wi-answer { font-weight: 700; color: var(--error); }
+
+/* -- responsive -- */
+@media (max-width: 720px) {
+  main { flex-direction: column; }
+  #map-panel { height: 45%; flex: none; }
+  #quiz-panel { width: 100%; flex: 1; border-left: none; border-top: 1px solid var(--bg-deep); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Europa Quiz</h1>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="capitals" title="Land is gegeven, raad de hoofdstad">Hoofdsteden</button>
+      <button class="mode-tab" data-mode="both" title="Land is gemarkeerd, typ land + hoofdstad">Alles</button>
+      <button class="mode-tab" data-mode="click" title="Klik zelf een land aan op de kaart">Klik</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="map-panel">
+      <svg id="map"></svg>
+      <div id="tooltip"></div>
+    </div>
+
+    <div id="quiz-panel">
+      <div class="quiz-inner">
+
+        <!-- start screen -->
+        <div class="screen active" id="screen-start">
+          <div style="text-align:center; padding:20px 0 8px;">
+            <div style="font-size:3rem;">🌍</div>
+            <h2 style="font-size:1.3rem; font-weight:800; margin-top:8px;">Klaar om te oefenen?</h2>
+            <p style="color:var(--text-muted); font-size:.9rem; margin-top:4px;" id="start-description">
+              Een land licht op — typ de hoofdstad.
+            </p>
+          </div>
+          <div style="text-align:center; color:var(--text-muted); font-size:.85rem;" id="active-count"></div>
+          <button class="btn btn-primary" id="btn-start">Start de quiz</button>
+        </div>
+
+        <!-- question screen -->
+        <div class="screen" id="screen-question">
+          <div class="flag-display" id="q-flag"></div>
+          <div class="country-name-display" id="q-country"></div>
+
+          <div class="input-group" id="group-land" style="display:none;">
+            <label for="input-land">Land</label>
+            <input type="text" id="input-land" autocomplete="off" spellcheck="false" placeholder="Typ de naam van het land...">
+          </div>
+
+          <div class="input-group" id="group-hoofdstad">
+            <label for="input-hoofdstad">Hoofdstad</label>
+            <input type="text" id="input-hoofdstad" autocomplete="off" spellcheck="false" placeholder="Typ de hoofdstad...">
+          </div>
+
+          <button class="btn btn-primary" id="btn-check">Controleer</button>
+          <div class="feedback" id="feedback"></div>
+          <button class="btn btn-secondary" id="btn-next" style="display:none;">Volgende</button>
+
+          <div class="score-bar">
+            <div class="score-row">
+              <span class="label">Score</span>
+              <span class="value" id="score-text">0 / 0</span>
+            </div>
+            <div class="score-row">
+              <span class="label">Reeks</span>
+              <span class="value" id="streak-text">0</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          </div>
+        </div>
+
+        <!-- click mode instruction -->
+        <div class="screen" id="screen-click-idle">
+          <div style="text-align:center; padding:30px 0;">
+            <div style="font-size:2.5rem;">👆</div>
+            <p style="color:var(--text-muted); margin-top:8px; font-size:.95rem; font-weight:600;">
+              Klik een land aan op de kaart
+            </p>
+          </div>
+          <div class="score-bar">
+            <div class="score-row">
+              <span class="label">Score</span>
+              <span class="value" id="click-score-text">0 / 0</span>
+            </div>
+            <div class="score-row">
+              <span class="label">Reeks</span>
+              <span class="value" id="click-streak-text">0</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="click-progress-fill"></div></div>
+          </div>
+        </div>
+
+        <!-- summary screen -->
+        <div class="screen" id="screen-summary">
+          <div style="text-align:center; padding:10px 0;">
+            <div style="font-size:2.5rem;">🏆</div>
+            <h2 style="font-size:1.1rem; font-weight:700; margin-top:4px;">Quiz voltooid!</h2>
+          </div>
+          <div class="summary-score" id="summary-score"></div>
+          <div class="summary-label" id="summary-label"></div>
+          <div id="wrong-list-container" style="display:none;">
+            <p class="question-label" style="margin-bottom:6px;">Fout beantwoord</p>
+            <div class="wrong-list" id="wrong-list"></div>
+          </div>
+          <button class="btn btn-primary" id="btn-restart">Opnieuw spelen</button>
+        </div>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(async function() {
+
+/* ── data ── */
+const [landenData, topoData] = await Promise.all([
+  fetch('landen.json').then(r => r.json()),
+  fetch('europe-50m.json').then(r => r.json())
+]);
+
+const activeLanden = landenData.filter(l => l.actief);
+const landenByNum = Object.fromEntries(landenData.map(l => [l.num, l]));
+
+const capitalCoords = {
+  "AL":[19.82,41.33],"AD":[1.52,42.51],"AM":[44.51,40.18],"AZ":[49.87,40.41],
+  "BE":[4.35,50.85],"BA":[18.41,43.86],"BG":[23.32,42.70],"HR":[15.98,45.81],
+  "CY":[33.38,35.19],"CZ":[14.42,50.08],"DK":[12.57,55.68],"EE":[24.75,59.44],
+  "FI":[24.94,60.17],"FR":[2.35,48.86],"GE":[44.79,41.72],"DE":[13.40,52.52],
+  "GR":[23.73,37.98],"HU":[19.04,47.50],"IS":[-21.90,64.14],"IE":[-6.26,53.35],
+  "IT":[12.50,41.90],"KZ":[71.43,51.13],"XK":[21.17,42.66],"LV":[24.11,56.95],
+  "LI":[9.52,47.14],"LT":[25.28,54.69],"LU":[6.13,49.61],"MT":[14.51,35.90],
+  "MD":[28.83,47.01],"MC":[7.42,43.74],"ME":[19.26,42.44],"NL":[4.90,52.37],
+  "MK":[21.43,42.00],"NO":[10.75,59.91],"PL":[21.01,52.23],"PT":[-9.14,38.74],
+  "RO":[26.10,44.43],"RU":[37.62,55.76],"SM":[12.45,43.94],"RS":[20.46,44.82],
+  "SK":[17.11,48.14],"SI":[14.51,46.06],"ES":[-3.70,40.42],"SE":[18.07,59.33],
+  "CH":[7.45,46.95],"TR":[32.87,39.93],"UA":[30.52,50.45],"GB":[-0.12,51.51],
+  "BY":[27.57,53.90],"AT":[16.37,48.21]
+};
+
+/* ── map ── */
+const svg = d3.select('#map');
+const mapPanel = document.getElementById('map-panel');
+const tooltip = document.getElementById('tooltip');
+
+const features = topojson.feature(topoData, topoData.objects.countries).features;
+const euroFeatures = features.filter(f => {
+  const fid = f.id || f.properties?.name;
+  return landenByNum[f.id] || f.properties?.name === 'Kosovo';
+});
+
+function getFeatureId(f) {
+  if (f.properties?.name === 'Kosovo') return 'XKX';
+  return f.id;
+}
+
+const projection = d3.geoConicConformal()
+  .center([15, 54])
+  .rotate([-10, 0])
+  .parallels([35, 65])
+  .scale(1)
+  .translate([0, 0]);
+
+const path = d3.geoPath().projection(projection);
+
+function fitMap() {
+  const w = mapPanel.clientWidth - 32;
+  const h = mapPanel.clientHeight - 32;
+  projection.fitSize([w, h], { type: 'FeatureCollection', features: euroFeatures });
+  svg.attr('viewBox', `0 0 ${w} ${h}`);
+  svg.selectAll('.country-path').attr('d', path);
+  svg.selectAll('.country-marker').each(function() {
+    const el = d3.select(this);
+    const code = el.attr('data-code');
+    if (capitalCoords[code]) {
+      const [x, y] = projection(capitalCoords[code]);
+      el.attr('cx', x).attr('cy', y);
+    }
+  });
+}
+
+const countryPaths = svg.append('g').attr('class','countries');
+countryPaths.selectAll('path')
+  .data(euroFeatures)
+  .join('path')
+  .attr('class', 'country-path')
+  .attr('data-num', d => getFeatureId(d))
+  .on('mouseenter', function(e, d) {
+    const num = getFeatureId(d);
+    const c = landenByNum[num];
+    if (!c) return;
+    tooltip.textContent = c.land;
+    tooltip.style.opacity = '1';
+  })
+  .on('mousemove', function(e) {
+    const rect = mapPanel.getBoundingClientRect();
+    tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+    tooltip.style.top = (e.clientY - rect.top - 30) + 'px';
+  })
+  .on('mouseleave', () => { tooltip.style.opacity = '0'; })
+  .on('click', function(e, d) {
+    if (state.mode !== 'click' || !state.running) return;
+    const num = getFeatureId(d);
+    const c = landenByNum[num];
+    if (!c || !c.actief || state.clickAnswered.has(num)) return;
+    selectClickCountry(num);
+  });
+
+const tinyCountries = activeLanden.filter(l => !euroFeatures.some(f => getFeatureId(f) === l.num));
+const markers = svg.append('g').attr('class','markers');
+markers.selectAll('circle')
+  .data(tinyCountries.filter(l => capitalCoords[l.code]))
+  .join('circle')
+  .attr('class', 'country-marker')
+  .attr('r', 5)
+  .attr('data-num', d => d.num)
+  .attr('data-code', d => d.code)
+  .on('mouseenter', function(e, d) {
+    tooltip.textContent = d.land;
+    tooltip.style.opacity = '1';
+  })
+  .on('mousemove', function(e) {
+    const rect = mapPanel.getBoundingClientRect();
+    tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+    tooltip.style.top = (e.clientY - rect.top - 30) + 'px';
+  })
+  .on('mouseleave', () => { tooltip.style.opacity = '0'; })
+  .on('click', function(e, d) {
+    if (state.mode !== 'click' || !state.running) return;
+    if (state.clickAnswered.has(d.num)) return;
+    selectClickCountry(d.num);
+  });
+
+fitMap();
+window.addEventListener('resize', fitMap);
+
+/* ── helpers ── */
+function normalize(s) {
+  return s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
+function getFlag(code) {
+  return [...code.toUpperCase()].map(c =>
+    String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65)
+  ).join('');
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function highlightCountry(num) {
+  svg.selectAll('.country-path').classed('highlighted', false);
+  svg.selectAll('.country-marker').classed('highlighted', false);
+  if (!num) return;
+  svg.selectAll(`.country-path[data-num="${num}"]`).classed('highlighted', true);
+  svg.selectAll(`.country-marker[data-num="${num}"]`).classed('highlighted', true);
+}
+
+function markCountry(num, correct) {
+  const cls = correct ? 'done-correct' : 'done-wrong';
+  svg.selectAll(`[data-num="${num}"]`).classed('highlighted', false).classed(cls, true);
+}
+
+function setClickMode(on) {
+  svg.selectAll('.country-path').classed('click-mode', on);
+  svg.selectAll('.country-marker').classed('click-mode', on);
+}
+
+function resetMapStyles() {
+  svg.selectAll('.country-path, .country-marker')
+    .classed('highlighted done-correct done-wrong click-mode', false);
+}
+
+/* ── state ── */
+const state = {
+  mode: 'capitals',
+  running: false,
+  queue: [],
+  current: null,
+  correct: 0,
+  total: 0,
+  streak: 0,
+  wrongs: [],
+  clickAnswered: new Set(),
+  clickCurrent: null,
+  answered: false
+};
+
+/* ── screens ── */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ── mode tabs ── */
+const descriptions = {
+  capitals: 'Een land licht op — typ de hoofdstad.',
+  both: 'Een land licht op — typ de naam en de hoofdstad.',
+  click: 'Klik een land aan — typ de naam en hoofdstad.'
+};
+
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    if (state.running) return;
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    state.mode = tab.dataset.mode;
+    document.getElementById('start-description').textContent = descriptions[state.mode];
+  });
+});
+
+document.getElementById('active-count').textContent = `${activeLanden.length} landen actief`;
+
+/* ── start ── */
+document.getElementById('btn-start').addEventListener('click', startQuiz);
+
+function startQuiz() {
+  state.running = true;
+  state.queue = shuffle(activeLanden);
+  state.current = null;
+  state.correct = 0;
+  state.total = 0;
+  state.streak = 0;
+  state.wrongs = [];
+  state.clickAnswered = new Set();
+  state.clickCurrent = null;
+  state.answered = false;
+
+  resetMapStyles();
+
+  document.querySelectorAll('.mode-tab').forEach(t => t.style.pointerEvents = 'none');
+
+  if (state.mode === 'click') {
+    setClickMode(true);
+    showScreen('screen-click-idle');
+    updateScore();
+  } else {
+    showScreen('screen-question');
+    setupQuestionUI();
+    nextQuestion();
+  }
+}
+
+function setupQuestionUI() {
+  const showLand = state.mode === 'both';
+  document.getElementById('group-land').style.display = showLand ? 'flex' : 'none';
+  document.getElementById('q-country').style.display = state.mode === 'capitals' ? 'block' : 'none';
+}
+
+function nextQuestion() {
+  if (state.queue.length === 0) return endQuiz();
+
+  state.current = state.queue.pop();
+  state.answered = false;
+
+  document.getElementById('q-flag').textContent = getFlag(state.current.code);
+  document.getElementById('q-country').textContent = state.mode === 'capitals' ? state.current.land : '';
+
+  const inputHoofdstad = document.getElementById('input-hoofdstad');
+  const inputLand = document.getElementById('input-land');
+  inputHoofdstad.value = '';
+  inputLand.value = '';
+  inputHoofdstad.className = '';
+  inputLand.className = '';
+
+  document.getElementById('feedback').classList.remove('show', 'correct', 'wrong');
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('btn-next').style.display = 'none';
+  document.getElementById('btn-check').style.display = 'block';
+
+  highlightCountry(state.current.num);
+
+  if (state.mode === 'both') {
+    inputLand.focus();
+  } else {
+    inputHoofdstad.focus();
+  }
+}
+
+/* ── click mode ── */
+function selectClickCountry(num) {
+  const c = landenByNum[num];
+  if (!c) return;
+
+  state.clickCurrent = c;
+  state.answered = false;
+
+  highlightCountry(num);
+
+  showScreen('screen-question');
+  document.getElementById('group-land').style.display = 'flex';
+  document.getElementById('q-country').style.display = 'none';
+  document.getElementById('q-flag').textContent = getFlag(c.code);
+
+  const inputLand = document.getElementById('input-land');
+  const inputHoofdstad = document.getElementById('input-hoofdstad');
+  inputLand.value = '';
+  inputHoofdstad.value = '';
+  inputLand.className = '';
+  inputHoofdstad.className = '';
+  document.getElementById('feedback').classList.remove('show', 'correct', 'wrong');
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('btn-next').style.display = 'none';
+  document.getElementById('btn-check').style.display = 'block';
+
+  inputLand.focus();
+}
+
+/* ── check answer ── */
+document.getElementById('btn-check').addEventListener('click', checkAnswer);
+
+function checkAnswer() {
+  if (state.answered) return;
+  state.answered = true;
+
+  const isClick = state.mode === 'click';
+  const c = isClick ? state.clickCurrent : state.current;
+  if (!c) return;
+
+  const inputHoofdstad = document.getElementById('input-hoofdstad');
+  const inputLand = document.getElementById('input-land');
+  const fb = document.getElementById('feedback');
+
+  let hoofdstadCorrect = normalize(inputHoofdstad.value) === normalize(c.hoofdstad);
+  let landCorrect = true;
+  const needLand = state.mode === 'both' || isClick;
+
+  if (needLand) {
+    landCorrect = normalize(inputLand.value) === normalize(c.land);
+    inputLand.classList.add(landCorrect ? 'correct' : 'wrong');
+  }
+  inputHoofdstad.classList.add(hoofdstadCorrect ? 'correct' : 'wrong');
+
+  const allCorrect = hoofdstadCorrect && landCorrect;
+  state.total++;
+  if (allCorrect) {
+    state.correct++;
+    state.streak++;
+    fb.textContent = 'Juist!';
+    fb.className = 'feedback show correct';
+  } else {
+    state.streak = 0;
+    let answer = needLand ? `${c.land} — ${c.hoofdstad}` : c.hoofdstad;
+    fb.textContent = `Fout. Het was: ${answer}`;
+    fb.className = 'feedback show wrong';
+    state.wrongs.push(c);
+  }
+  fb.style.display = 'block';
+
+  markCountry(c.num, allCorrect);
+
+  document.getElementById('btn-check').style.display = 'none';
+  document.getElementById('btn-next').style.display = 'block';
+
+  if (isClick) {
+    state.clickAnswered.add(c.num);
+  }
+
+  updateScore();
+}
+
+/* ── next ── */
+document.getElementById('btn-next').addEventListener('click', () => {
+  if (state.mode === 'click') {
+    if (state.clickAnswered.size >= activeLanden.length) return endQuiz();
+    showScreen('screen-click-idle');
+    highlightCountry(null);
+  } else {
+    nextQuestion();
+  }
+});
+
+/* ── enter key ── */
+document.getElementById('input-hoofdstad').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (!state.answered) checkAnswer();
+    else document.getElementById('btn-next').click();
+  }
+});
+document.getElementById('input-land').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const needHoofdstad = document.getElementById('group-hoofdstad');
+    if (needHoofdstad) document.getElementById('input-hoofdstad').focus();
+  }
+});
+
+/* ── score ── */
+function updateScore() {
+  const total = state.mode === 'click' ? activeLanden.length : activeLanden.length;
+  const answered = state.total;
+  const pct = total > 0 ? (answered / total * 100) : 0;
+
+  if (state.mode === 'click') {
+    document.getElementById('click-score-text').textContent = `${state.correct} / ${state.total}`;
+    document.getElementById('click-streak-text').textContent = state.streak;
+    document.getElementById('click-progress-fill').style.width = pct + '%';
+  }
+  document.getElementById('score-text').textContent = `${state.correct} / ${state.total}`;
+  document.getElementById('streak-text').textContent = state.streak;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+/* ── end ── */
+function endQuiz() {
+  state.running = false;
+  highlightCountry(null);
+  setClickMode(false);
+  document.querySelectorAll('.mode-tab').forEach(t => t.style.pointerEvents = '');
+
+  const pct = state.total > 0 ? Math.round(state.correct / state.total * 100) : 0;
+  document.getElementById('summary-score').textContent = `${pct}%`;
+  document.getElementById('summary-label').textContent = `${state.correct} van ${state.total} goed`;
+
+  const wrongContainer = document.getElementById('wrong-list-container');
+  const wrongList = document.getElementById('wrong-list');
+  wrongList.innerHTML = '';
+  if (state.wrongs.length > 0) {
+    wrongContainer.style.display = 'block';
+    state.wrongs.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'wrong-item';
+      div.innerHTML = `
+        <span class="wi-flag">${getFlag(c.code)}</span>
+        <span class="wi-text">${c.land}</span>
+        <span class="wi-answer">${c.hoofdstad}</span>
+      `;
+      wrongList.appendChild(div);
+    });
+  } else {
+    wrongContainer.style.display = 'none';
+  }
+
+  showScreen('screen-summary');
+}
+
+document.getElementById('btn-restart').addEventListener('click', () => {
+  resetMapStyles();
+  showScreen('screen-start');
+});
+
+})();
+</script>
+</body>
+</html>
