@@ -284,6 +284,7 @@ main {
 .feedback.show { display: block; }
 .feedback.correct { background: var(--success-light); color: var(--success); }
 .feedback.wrong { background: var(--error-light); color: var(--error); }
+.feedback .wrong-char { color: var(--error); font-weight: 900; text-decoration: underline; }
 
 .score-bar {
   margin-top: auto;
@@ -770,6 +771,34 @@ function normalize(s) {
   return s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function highlightDiff(correct, input) {
+  const a = correct.toLowerCase();
+  const b = input.trim().toLowerCase();
+  if (!b) return '<span class="wrong-char">' + escHtml(correct) + '</span>';
+  const m = a.length, n = b.length;
+  const dp = Array.from({length: m + 1}, () => new Uint16Array(n + 1));
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++)
+      dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] + 1 : Math.max(dp[i-1][j], dp[i][j-1]);
+  const inLCS = new Set();
+  let i = m, j = n;
+  while (i > 0 && j > 0) {
+    if (a[i-1] === b[j-1]) { inLCS.add(i-1); i--; j--; }
+    else if (dp[i-1][j] >= dp[i][j-1]) i--;
+    else j--;
+  }
+  let html = '';
+  for (let k = 0; k < correct.length; k++) {
+    const ch = escHtml(correct[k]);
+    html += inLCS.has(k) ? ch : '<span class="wrong-char">' + ch + '</span>';
+  }
+  return html;
+}
+
 function getFlag(code) {
   return [...code.toUpperCase()].map(c => String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65)).join('');
 }
@@ -989,8 +1018,20 @@ function checkAnswer() {
   } else {
     state.streak = 0;
     srsSetBox(state.boxes, c.code, 0);
-    let answer = needLand ? `${c.land} — ${c.hoofdstad}` : c.hoofdstad;
-    fb.textContent = `Fout. Het was: ${answer}`;
+    let diffHtml = '';
+    if (needLand && !landCorrect) {
+      diffHtml += highlightDiff(c.land, inputLand.value);
+    } else if (needLand) {
+      diffHtml += escHtml(c.land);
+    }
+    if (needLand) diffHtml += ' — ';
+    if (!hoofdstadCorrect) {
+      diffHtml += highlightDiff(c.hoofdstad, inputHoofdstad.value);
+    } else {
+      diffHtml += escHtml(c.hoofdstad);
+    }
+    if (!needLand) diffHtml = !hoofdstadCorrect ? highlightDiff(c.hoofdstad, inputHoofdstad.value) : escHtml(c.hoofdstad);
+    fb.innerHTML = 'Fout. Het was: ' + diffHtml;
     fb.className = 'feedback show wrong';
     state.wrongs.push(c);
   }
