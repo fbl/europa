@@ -929,6 +929,11 @@ document.getElementById('btn-hint').addEventListener('click', () => {
   const hd = document.getElementById('hint-display');
   hd.innerHTML = buildHintHtml();
   hd.classList.add('show');
+  const needLand = state.mode === 'both' || state.mode === 'click';
+  const landInput = document.getElementById('input-land');
+  const hoofdstadInput = document.getElementById('input-hoofdstad');
+  if (needLand && !landInput.value.trim()) landInput.focus();
+  else hoofdstadInput.focus();
 });
 
 function showScreen(id) {
