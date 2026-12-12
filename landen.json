@@ -24,7 +24,7 @@
   { "land": "Letland", "hoofdstad": "Riga", "code": "LV", "num": "428", "actief": true },
   { "land": "Liechtenstein", "hoofdstad": "Vaduz", "code": "LI", "num": "438", "actief": false },
   { "land": "Litouwen", "hoofdstad": "Vilnius", "code": "LT", "num": "440", "actief": true },
-  { "land": "Luxemburg", "hoofdstad": "Luxemburg", "code": "LU", "num": "442", "actief": true },
+  { "land": "Groothertogdom Luxemburg", "hoofdstad": "Luxemburg", "code": "LU", "num": "442", "actief": true },
   { "land": "Malta", "hoofdstad": "Valletta", "code": "MT", "num": "470", "actief": false },
   { "land": "Moldavië", "hoofdstad": "Chisinau", "code": "MD", "num": "498", "actief": false },
   { "land": "Monaco", "hoofdstad": "Monaco", "code": "MC", "num": "492", "actief": false },
