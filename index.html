@@ -532,7 +532,8 @@ main {
   <header>
     <h1>Europa Quiz</h1>
     <div class="mode-tabs">
-      <button class="mode-tab active" data-mode="capitals" title="Land is gegeven, raad de hoofdstad">Hoofdsteden</button>
+      <button class="mode-tab active" data-mode="whereis" title="Klik het juiste land aan op de kaart">Waar is</button>
+      <button class="mode-tab" data-mode="capitals" title="Land is gegeven, raad de hoofdstad">Hoofdsteden</button>
       <button class="mode-tab" data-mode="both" title="Land is gemarkeerd, typ land + hoofdstad">Land + Hoofdstad</button>
       <button class="mode-tab" data-mode="click" title="Klik zelf een land aan op de kaart">Klik</button>
       <button class="mode-tab" data-mode="report" title="Bekijk je voortgang">Rapport</button>
@@ -558,7 +559,7 @@ main {
             <div style="font-size:3rem;">🌍</div>
             <h2 style="font-size:1.3rem; font-weight:800; margin-top:8px;">Klaar om te oefenen?</h2>
             <p style="color:var(--text-muted); font-size:.9rem; margin-top:4px;" id="start-description">
-              Een land licht op — typ de hoofdstad.
+              Een land of hoofdstad wordt getoond — klik het juiste land aan.
             </p>
           </div>
           <div id="srs-info" style="display:flex; flex-direction:column; gap:8px;">
@@ -577,6 +578,32 @@ main {
           </div>
           <div style="text-align:center; color:var(--text-muted); font-size:.82rem;" id="round-info"></div>
           <button class="btn btn-primary" id="btn-start">Start ronde</button>
+        </div>
+
+        <div class="screen" id="screen-whereis">
+          <div class="flag-display" id="wi-flag"></div>
+          <div class="question-label" style="text-align:center;">WAAR LIGT</div>
+          <div class="country-name-display" id="wi-name"></div>
+          <p style="color:var(--text-muted); text-align:center; font-size:.85rem; font-weight:600;">
+            Klik het juiste land aan op de kaart
+          </p>
+          <div class="feedback" id="wi-feedback"></div>
+          <button class="btn btn-secondary" id="wi-btn-next" style="display:none;">Volgende</button>
+          <div class="score-bar">
+            <div class="score-row">
+              <span class="label">Ronde</span>
+              <span class="value" id="wi-score-text">0 / 10</span>
+            </div>
+            <div class="score-row">
+              <span class="label">Reeks</span>
+              <span class="value" id="wi-streak-text">0</span>
+            </div>
+            <div class="score-row">
+              <span class="label">Geleerd</span>
+              <span class="value" id="wi-learned-text">0 / 0</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="wi-progress-fill"></div></div>
+          </div>
         </div>
 
         <div class="screen" id="screen-question">
@@ -831,8 +858,10 @@ countryPaths.selectAll('path')
   .attr('class', 'country-path')
   .attr('data-num', d => getFeatureId(d))
   .on('click', function(e, d) {
-    if (state.mode !== 'click' || !state.running) return;
+    if (!state.running) return;
     const num = getFeatureId(d);
+    if (state.mode === 'whereis') return checkWhereIs(num);
+    if (state.mode !== 'click') return;
     const c = landenByNum[num];
     if (!c || !c.actief || state.clickAnswered.has(num)) return;
     selectClickCountry(num);
@@ -848,7 +877,9 @@ markers.selectAll('circle')
   .attr('data-num', d => d.num)
   .attr('data-code', d => d.code)
   .on('click', function(e, d) {
-    if (state.mode !== 'click' || !state.running) return;
+    if (!state.running) return;
+    if (state.mode === 'whereis') return checkWhereIs(d.num);
+    if (state.mode !== 'click') return;
     if (state.clickAnswered.has(d.num)) return;
     selectClickCountry(d.num);
   });
@@ -929,7 +960,7 @@ function showSrsOnMap(boxes) {
 
 /* ── state ── */
 const state = {
-  mode: 'capitals',
+  mode: 'whereis',
   running: false,
   queue: [],
   current: null,
@@ -1006,6 +1037,7 @@ function showScreen(id) {
 
 /* ── mode tabs ── */
 const descriptions = {
+  whereis: 'Een land of hoofdstad wordt getoond — klik het juiste land aan.',
   capitals: 'Een land licht op — typ de hoofdstad.',
   both: 'Een land licht op — typ de naam en de hoofdstad.',
   click: 'Klik een land aan — typ de naam en hoofdstad.'
@@ -1115,7 +1147,14 @@ function startQuiz() {
   resetMapStyles();
   document.querySelectorAll('.mode-tab').forEach(t => t.style.pointerEvents = 'none');
 
-  if (state.mode === 'click') {
+  if (state.mode === 'whereis') {
+    const round = srsPickRound(state.boxes, ROUND_SIZE);
+    state.queue = round.reverse();
+    state.roundSize = round.length;
+    setClickMode(true);
+    showScreen('screen-whereis');
+    nextWhereIs();
+  } else if (state.mode === 'click') {
     state.roundSize = activeLanden.length;
     setClickMode(true);
     showSrsOnMap(state.boxes);
@@ -1168,6 +1207,61 @@ function nextQuestion() {
   if (state.mode === 'both') inputLand.focus();
   else inputHoofdstad.focus();
 }
+
+/* ── waar is mode ── */
+function nextWhereIs() {
+  if (state.queue.length === 0) return endQuiz();
+  state.current = state.queue.pop();
+  state.answered = false;
+  state.whereIsShowCapital = Math.random() < 0.5;
+
+  document.getElementById('wi-flag').textContent = getFlag(state.current.code);
+  document.getElementById('wi-name').textContent = state.whereIsShowCapital ? state.current.hoofdstad : state.current.land;
+  const fb = document.getElementById('wi-feedback');
+  fb.classList.remove('show', 'correct', 'wrong');
+  fb.style.display = 'none';
+  document.getElementById('wi-btn-next').style.display = 'none';
+  updateScore();
+}
+
+function checkWhereIs(clickedNum) {
+  if (state.answered || state.mode !== 'whereis' || !state.running) return;
+  state.answered = true;
+  state.total++;
+
+  const c = state.current;
+  const correct = clickedNum === c.num;
+  const fb = document.getElementById('wi-feedback');
+  const curBox = srsGetBox(state.boxes, c.code);
+
+  if (correct) {
+    state.correct++;
+    state.streak++;
+    srsSetBox(state.boxes, c.code, curBox + 1);
+    fb.textContent = curBox + 1 >= MAX_BOX ? 'Juist! ✓ Geleerd!' : 'Juist!';
+    fb.className = 'feedback show correct';
+    markCountry(c.num, true);
+    setTimeout(() => { if (state.answered) nextWhereIs(); }, 800);
+  } else {
+    state.streak = 0;
+    srsSetBox(state.boxes, c.code, 0);
+    const clickedCountry = landenByNum[clickedNum];
+    const clickedName = clickedCountry ? clickedCountry.land : '?';
+    fb.innerHTML = `Fout! Dat was ${escHtml(clickedName)}.`;
+    fb.className = 'feedback show wrong';
+    markCountry(clickedNum, false);
+    highlightCountry(c.num);
+    document.getElementById('wi-btn-next').style.display = 'block';
+  }
+  fb.style.display = 'block';
+  srsSave(state.mode, state.boxes);
+  updateScore();
+}
+
+document.getElementById('wi-btn-next').addEventListener('click', () => {
+  highlightCountry(null);
+  nextWhereIs();
+});
 
 /* ── click mode ── */
 function selectClickCountry(num) {
@@ -1311,6 +1405,12 @@ function updateScore() {
   const total = activeLanden.length;
   const pct = state.roundSize > 0 ? (state.total / state.roundSize * 100) : 0;
 
+  if (state.mode === 'whereis') {
+    document.getElementById('wi-score-text').textContent = `${state.correct} / ${state.total}`;
+    document.getElementById('wi-streak-text').textContent = state.streak;
+    document.getElementById('wi-learned-text').textContent = `${learned} / ${total}`;
+    document.getElementById('wi-progress-fill').style.width = pct + '%';
+  }
   if (state.mode === 'click') {
     document.getElementById('click-score-text').textContent = `${state.correct} / ${state.total}`;
     document.getElementById('click-streak-text').textContent = state.streak;
