@@ -454,29 +454,6 @@ main {
   z-index: 15;
 }
 
-.report-mode-tabs {
-  display: flex;
-  gap: 4px;
-  background: var(--bg);
-  border-radius: 6px;
-  padding: 2px;
-}
-.report-mode-tab {
-  flex: 1;
-  padding: 5px 8px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: .75rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all .15s;
-}
-.report-mode-tab:hover { color: var(--text); }
-.report-mode-tab.active { background: var(--surface); color: var(--accent); }
-
 .report-stats {
   display: flex;
   gap: 12px;
@@ -687,11 +664,6 @@ main {
         </div>
 
         <div class="screen" id="screen-report">
-          <div class="report-mode-tabs">
-            <button class="report-mode-tab active" data-rmode="capitals">Hoofdsteden</button>
-            <button class="report-mode-tab" data-rmode="both">Alles</button>
-            <button class="report-mode-tab" data-rmode="click">Klik</button>
-          </div>
           <div class="report-stats" id="report-stats"></div>
           <div class="srs-bar" id="srs-bar-report"></div>
           <div class="srs-legend">
@@ -1045,7 +1017,7 @@ document.querySelectorAll('.mode-tab').forEach(tab => {
     document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
     if (tab.dataset.mode === 'report') {
-      showReport('capitals');
+      showReport();
       return;
     }
     state.mode = tab.dataset.mode;
@@ -1059,15 +1031,24 @@ document.querySelectorAll('.mode-tab').forEach(tab => {
 const BOX_COLORS = ['var(--box0)','var(--box1)','var(--box2)','var(--box3)','var(--box4)'];
 const BOX_LABELS = ['Nieuw','Doos 1','Doos 2','Doos 3','Geleerd'];
 
-function showReport(rmode) {
-  const boxes = srsLoad(rmode);
-  const total = activeLanden.length;
-  const learned = learnedCount(boxes);
-  const counts = srsCounts(boxes);
+function showReport() {
+  const boxesCap = srsLoad('capitals');
+  const boxesBoth = srsLoad('both');
+  const boxesClick = srsLoad('click');
 
-  document.querySelectorAll('.report-mode-tab').forEach(t => {
-    t.classList.toggle('active', t.dataset.rmode === rmode);
+  const combined = {};
+  activeLanden.forEach(l => {
+    combined[l.code] = Math.max(
+      srsGetBox(boxesCap, l.code),
+      srsGetBox(boxesBoth, l.code),
+      srsGetBox(boxesClick, l.code)
+    );
   });
+
+  const total = activeLanden.length;
+  const learned = activeLanden.filter(l => combined[l.code] >= MAX_BOX).length;
+  const counts = [0, 0, 0, 0, 0];
+  activeLanden.forEach(l => counts[combined[l.code]]++);
 
   const statsEl = document.getElementById('report-stats');
   statsEl.innerHTML = `
@@ -1076,13 +1057,20 @@ function showReport(rmode) {
     <div class="report-stat"><div class="stat-value">${total > 0 ? Math.round(learned/total*100) : 0}%</div><div class="stat-label">Voortgang</div></div>
   `;
 
-  renderSrsBar('srs-bar-report', boxes);
+  const barEl = document.getElementById('srs-bar-report');
+  barEl.innerHTML = '';
+  for (let i = 0; i <= MAX_BOX; i++) {
+    const span = document.createElement('span');
+    span.className = `b${i}`;
+    span.style.width = total > 0 ? (counts[i] / total * 100) + '%' : '0%';
+    barEl.appendChild(span);
+  }
 
-  const sorted = [...activeLanden].sort((a, b) => srsGetBox(boxes, a.code) - srsGetBox(boxes, b.code));
+  const sorted = [...activeLanden].sort((a, b) => combined[a.code] - combined[b.code]);
   const listEl = document.getElementById('report-list');
   listEl.innerHTML = '';
   sorted.forEach(l => {
-    const box = srsGetBox(boxes, l.code);
+    const box = combined[l.code];
     const div = document.createElement('div');
     div.className = 'report-item';
     div.innerHTML = `<span class="ri-flag">${getFlag(l.code)}</span><span class="ri-land">${escHtml(l.land)}</span><span class="ri-hoofdstad">${escHtml(l.hoofdstad)}</span><span class="ri-box" style="background:${BOX_COLORS[box]}" title="${BOX_LABELS[box]}"></span>`;
@@ -1091,10 +1079,6 @@ function showReport(rmode) {
 
   showScreen('screen-report');
 }
-
-document.querySelectorAll('.report-mode-tab').forEach(tab => {
-  tab.addEventListener('click', () => showReport(tab.dataset.rmode));
-});
 
 function updateStartScreen() {
   const boxes = srsLoad(state.mode);
