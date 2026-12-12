@@ -1217,7 +1217,7 @@ function nextWhereIs() {
   state.current = state.queue.pop();
   state.answered = false;
   document.getElementById('wi-flag').textContent = '';
-  document.getElementById('wi-name').textContent = state.current.land;
+  document.getElementById('wi-name').innerHTML = escHtml(state.current.land) + '<br><span style="font-size:.85rem;font-weight:600;color:var(--text-muted)">' + escHtml(state.current.hoofdstad) + '</span>';
   const fb = document.getElementById('wi-feedback');
   fb.classList.remove('show', 'correct', 'wrong');
   fb.style.display = 'none';
