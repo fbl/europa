@@ -999,7 +999,13 @@ function checkAnswer() {
 
   markCountry(c.num, allCorrect);
   document.getElementById('btn-check').style.display = 'none';
-  document.getElementById('btn-next').style.display = 'block';
+
+  if (allCorrect && !isClick) {
+    document.getElementById('btn-next').style.display = 'none';
+    setTimeout(() => { if (state.answered) nextQuestion(); }, 800);
+  } else {
+    document.getElementById('btn-next').style.display = 'block';
+  }
 
   if (isClick) {
     state.clickAnswered.add(c.num);
