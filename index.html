@@ -562,7 +562,7 @@ main {
             <div style="font-size:3rem;">🌍</div>
             <h2 style="font-size:1.3rem; font-weight:800; margin-top:8px;">Klaar om te oefenen?</h2>
             <p style="color:var(--text-muted); font-size:.9rem; margin-top:4px;" id="start-description">
-              Een land of hoofdstad wordt getoond — klik het juiste land aan.
+              Een land wordt getoond — klik het juiste land aan.
             </p>
           </div>
           <div id="srs-info" style="display:flex; flex-direction:column; gap:8px;">
@@ -1040,7 +1040,7 @@ function showScreen(id) {
 
 /* ── mode tabs ── */
 const descriptions = {
-  whereis: 'Een land of hoofdstad wordt getoond — klik het juiste land aan.',
+  whereis: 'Een land wordt getoond — klik het juiste land aan.',
   capitals: 'Een land licht op — typ de hoofdstad.',
   both: 'Een land licht op — typ de naam en de hoofdstad.',
   click: 'Klik een land aan — typ de naam en hoofdstad.'
@@ -1216,10 +1216,8 @@ function nextWhereIs() {
   if (state.queue.length === 0) return endQuiz();
   state.current = state.queue.pop();
   state.answered = false;
-  state.whereIsShowCapital = Math.random() < 0.5;
-
   document.getElementById('wi-flag').textContent = '';
-  document.getElementById('wi-name').textContent = state.whereIsShowCapital ? state.current.hoofdstad : state.current.land;
+  document.getElementById('wi-name').textContent = state.current.land;
   const fb = document.getElementById('wi-feedback');
   fb.classList.remove('show', 'correct', 'wrong');
   fb.style.display = 'none';
