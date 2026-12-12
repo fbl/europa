@@ -454,6 +454,78 @@ main {
   z-index: 15;
 }
 
+.report-mode-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 2px;
+}
+.report-mode-tab {
+  flex: 1;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: .75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s;
+}
+.report-mode-tab:hover { color: var(--text); }
+.report-mode-tab.active { background: var(--surface); color: var(--accent); }
+
+.report-stats {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.report-stat {
+  text-align: center;
+}
+.report-stat .stat-value {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1.2;
+}
+.report-stat .stat-label {
+  font-size: .7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.report-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.report-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--surface-alt);
+  font-size: .82rem;
+}
+.report-item .ri-flag { font-size: 1.1rem; flex-shrink: 0; }
+.report-item .ri-land { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-item .ri-hoofdstad { color: var(--text-muted); font-weight: 600; flex-shrink: 0; }
+.report-item .ri-box {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
 .btn-reset-srs {
   position: absolute;
   bottom: 8px;
@@ -486,6 +558,7 @@ main {
       <button class="mode-tab active" data-mode="capitals" title="Land is gegeven, raad de hoofdstad">Hoofdsteden</button>
       <button class="mode-tab" data-mode="both" title="Land is gemarkeerd, typ land + hoofdstad">Alles</button>
       <button class="mode-tab" data-mode="click" title="Klik zelf een land aan op de kaart">Klik</button>
+      <button class="mode-tab" data-mode="report" title="Bekijk je voortgang">Rapport</button>
     </div>
   </header>
 
@@ -611,6 +684,24 @@ main {
             <div class="wrong-list" id="wrong-list"></div>
           </div>
           <button class="btn btn-primary" id="btn-restart">Volgende ronde</button>
+        </div>
+
+        <div class="screen" id="screen-report">
+          <div class="report-mode-tabs">
+            <button class="report-mode-tab active" data-rmode="capitals">Hoofdsteden</button>
+            <button class="report-mode-tab" data-rmode="both">Alles</button>
+            <button class="report-mode-tab" data-rmode="click">Klik</button>
+          </div>
+          <div class="report-stats" id="report-stats"></div>
+          <div class="srs-bar" id="srs-bar-report"></div>
+          <div class="srs-legend">
+            <span><span class="dot" style="background:var(--box0)"></span> Nieuw</span>
+            <span><span class="dot" style="background:var(--box1)"></span> 1</span>
+            <span><span class="dot" style="background:var(--box2)"></span> 2</span>
+            <span><span class="dot" style="background:var(--box3)"></span> 3</span>
+            <span><span class="dot" style="background:var(--box4)"></span> Geleerd</span>
+          </div>
+          <div class="report-list" id="report-list"></div>
         </div>
 
       </div>
@@ -953,10 +1044,56 @@ document.querySelectorAll('.mode-tab').forEach(tab => {
     if (state.running) return;
     document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
+    if (tab.dataset.mode === 'report') {
+      showReport('capitals');
+      return;
+    }
     state.mode = tab.dataset.mode;
     document.getElementById('start-description').textContent = descriptions[state.mode];
     updateStartScreen();
+    showScreen('screen-start');
   });
+});
+
+/* ── rapport ── */
+const BOX_COLORS = ['var(--box0)','var(--box1)','var(--box2)','var(--box3)','var(--box4)'];
+const BOX_LABELS = ['Nieuw','Doos 1','Doos 2','Doos 3','Geleerd'];
+
+function showReport(rmode) {
+  const boxes = srsLoad(rmode);
+  const total = activeLanden.length;
+  const learned = learnedCount(boxes);
+  const counts = srsCounts(boxes);
+
+  document.querySelectorAll('.report-mode-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.rmode === rmode);
+  });
+
+  const statsEl = document.getElementById('report-stats');
+  statsEl.innerHTML = `
+    <div class="report-stat"><div class="stat-value">${learned}</div><div class="stat-label">Geleerd</div></div>
+    <div class="report-stat"><div class="stat-value">${total - learned}</div><div class="stat-label">Te leren</div></div>
+    <div class="report-stat"><div class="stat-value">${total > 0 ? Math.round(learned/total*100) : 0}%</div><div class="stat-label">Voortgang</div></div>
+  `;
+
+  renderSrsBar('srs-bar-report', boxes);
+
+  const sorted = [...activeLanden].sort((a, b) => srsGetBox(boxes, a.code) - srsGetBox(boxes, b.code));
+  const listEl = document.getElementById('report-list');
+  listEl.innerHTML = '';
+  sorted.forEach(l => {
+    const box = srsGetBox(boxes, l.code);
+    const div = document.createElement('div');
+    div.className = 'report-item';
+    div.innerHTML = `<span class="ri-flag">${getFlag(l.code)}</span><span class="ri-land">${escHtml(l.land)}</span><span class="ri-hoofdstad">${escHtml(l.hoofdstad)}</span><span class="ri-box" style="background:${BOX_COLORS[box]}" title="${BOX_LABELS[box]}"></span>`;
+    listEl.appendChild(div);
+  });
+
+  showScreen('screen-report');
+}
+
+document.querySelectorAll('.report-mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => showReport(tab.dataset.rmode));
 });
 
 function updateStartScreen() {
