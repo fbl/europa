@@ -273,6 +273,36 @@ main {
 }
 .btn-secondary:hover { background: var(--bg-deep); }
 
+.btn-row { display: flex; gap: 8px; }
+.btn-row .btn-primary { flex: 1; }
+.btn-hint {
+  padding: 10px 14px;
+  border: 2px solid var(--bg-deep);
+  border-radius: 8px;
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: .85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.btn-hint:hover { border-color: var(--accent); color: var(--accent); }
+
+.hint-display {
+  font-family: 'Courier New', monospace;
+  font-size: .95rem;
+  font-weight: 700;
+  letter-spacing: .15em;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 6px 0;
+  display: none;
+}
+.hint-display.show { display: block; }
+.hint-display .hint-revealed { color: var(--accent); }
+
 .feedback {
   padding: 12px 14px;
   border-radius: 8px;
@@ -513,7 +543,11 @@ main {
             <input type="text" id="input-hoofdstad" autocomplete="off" spellcheck="false" placeholder="Typ de hoofdstad...">
           </div>
 
-          <button class="btn btn-primary" id="btn-check">Controleer</button>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-check">Controleer</button>
+            <button class="btn-hint" id="btn-hint" title="Toon een letter (telt als fout)">💡</button>
+          </div>
+          <div class="hint-display" id="hint-display"></div>
           <div class="feedback" id="feedback"></div>
           <button class="btn btn-secondary" id="btn-next" style="display:none;">Volgende</button>
 
@@ -844,8 +878,58 @@ const state = {
   boxes: {},
   clickAnswered: new Set(),
   clickCurrent: null,
-  answered: false
+  answered: false,
+  hintRevealed: 0,
+  hintUsed: false
 };
+
+/* ── hints ── */
+function getHintTargets() {
+  const c = state.mode === 'click' ? state.clickCurrent : state.current;
+  if (!c) return [];
+  const needLand = state.mode === 'both' || state.mode === 'click';
+  const targets = [];
+  if (needLand) targets.push({ word: c.land, label: 'Land' });
+  targets.push({ word: c.hoofdstad, label: 'Hoofdstad' });
+  return targets;
+}
+
+function buildHintHtml() {
+  const targets = getHintTargets();
+  let revealed = state.hintRevealed;
+  const parts = [];
+  for (const t of targets) {
+    let chars = '';
+    for (let i = 0; i < t.word.length; i++) {
+      const ch = t.word[i];
+      if (ch === ' ' || ch === '-') {
+        chars += ch;
+      } else if (revealed > 0) {
+        chars += '<span class="hint-revealed">' + escHtml(ch) + '</span>';
+        revealed--;
+      } else {
+        chars += '·';
+      }
+    }
+    parts.push((targets.length > 1 ? t.label + ': ' : '') + chars);
+  }
+  return parts.join('<br>');
+}
+
+function totalHintLetters() {
+  return getHintTargets().reduce((s, t) =>
+    s + [...t.word].filter(c => c !== ' ' && c !== '-').length, 0);
+}
+
+document.getElementById('btn-hint').addEventListener('click', () => {
+  if (state.answered) return;
+  if (state.hintRevealed >= totalHintLetters()) return;
+  state.hintRevealed++;
+  state.hintUsed = true;
+  const hd = document.getElementById('hint-display');
+  hd.innerHTML = buildHintHtml();
+  hd.classList.add('show');
+});
 
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -947,6 +1031,11 @@ function nextQuestion() {
   document.getElementById('feedback').style.display = 'none';
   document.getElementById('btn-next').style.display = 'none';
   document.getElementById('btn-check').style.display = 'block';
+  document.getElementById('btn-hint').style.display = 'block';
+  document.getElementById('hint-display').classList.remove('show');
+  document.getElementById('hint-display').innerHTML = '';
+  state.hintRevealed = 0;
+  state.hintUsed = false;
 
   highlightCountry(state.current.num);
 
@@ -975,6 +1064,11 @@ function selectClickCountry(num) {
   document.getElementById('feedback').style.display = 'none';
   document.getElementById('btn-next').style.display = 'none';
   document.getElementById('btn-check').style.display = 'block';
+  document.getElementById('btn-hint').style.display = 'block';
+  document.getElementById('hint-display').classList.remove('show');
+  document.getElementById('hint-display').innerHTML = '';
+  state.hintRevealed = 0;
+  state.hintUsed = false;
   inputLand.focus();
 }
 
@@ -1005,8 +1099,10 @@ function checkAnswer() {
   }
   inputHoofdstad.classList.add(hoofdstadCorrect ? 'correct' : 'wrong');
 
-  const allCorrect = hoofdstadCorrect && landCorrect;
+  const lettersCorrect = hoofdstadCorrect && landCorrect;
+  const allCorrect = lettersCorrect && !state.hintUsed;
   state.total++;
+  document.getElementById('btn-hint').style.display = 'none';
 
   const curBox = srsGetBox(state.boxes, c.code);
   if (allCorrect) {
@@ -1015,6 +1111,12 @@ function checkAnswer() {
     srsSetBox(state.boxes, c.code, curBox + 1);
     fb.textContent = curBox + 1 >= MAX_BOX ? 'Juist! ✓ Geleerd!' : 'Juist!';
     fb.className = 'feedback show correct';
+  } else if (lettersCorrect && state.hintUsed) {
+    state.streak = 0;
+    srsSetBox(state.boxes, c.code, 0);
+    fb.textContent = 'Juist, maar je gebruikte een hint.';
+    fb.className = 'feedback show wrong';
+    state.wrongs.push(c);
   } else {
     state.streak = 0;
     srsSetBox(state.boxes, c.code, 0);
