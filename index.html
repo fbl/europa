@@ -959,7 +959,9 @@ function checkAnswer() {
   const needLand = state.mode === 'both' || isClick;
 
   if (needLand) {
-    landCorrect = normalize(inputLand.value) === normalize(c.land);
+    const landInput = normalize(inputLand.value);
+    const acceptedNames = [c.land, ...(c.alt || [])];
+    landCorrect = acceptedNames.some(n => normalize(n) === landInput);
     inputLand.classList.add(landCorrect ? 'correct' : 'wrong');
   }
   inputHoofdstad.classList.add(hoofdstadCorrect ? 'correct' : 'wrong');
