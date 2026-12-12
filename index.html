@@ -924,7 +924,7 @@ function totalHintLetters() {
 document.getElementById('btn-hint').addEventListener('click', () => {
   if (state.answered) return;
   if (state.hintRevealed >= totalHintLetters()) return;
-  state.hintRevealed++;
+  if (state.hintUsed) state.hintRevealed++;
   state.hintUsed = true;
   const hd = document.getElementById('hint-display');
   hd.innerHTML = buildHintHtml();
