@@ -6,7 +6,7 @@
   { "land": "België", "hoofdstad": "Brussel", "code": "BE", "num": "056", "actief": true },
   { "land": "Bosnië en Herzegovina", "hoofdstad": "Sarajevo", "code": "BA", "num": "070", "actief": true },
   { "land": "Bulgarije", "hoofdstad": "Sofia", "code": "BG", "num": "100", "actief": true },
-  { "land": "Cyprus", "hoofdstad": "Nicosia", "code": "CY", "num": "196", "actief": true },
+  { "land": "Cyprus", "hoofdstad": "Nicosia", "code": "CY", "num": "196", "actief": false },
   { "land": "Denemarken", "hoofdstad": "Kopenhagen", "code": "DK", "num": "208", "actief": true },
   { "land": "Duitsland", "hoofdstad": "Berlijn", "code": "DE", "num": "276", "actief": true },
   { "land": "Estland", "hoofdstad": "Tallinn", "code": "EE", "num": "233", "actief": true },

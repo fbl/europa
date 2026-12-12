@@ -29,8 +29,12 @@
   --highlight-stroke: #c77d10;
   --done-correct: #a3ddb8;
   --done-wrong: #f0b0b0;
-  --radius: 10px;
   --shadow: 0 2px 12px rgba(27,33,66,.08);
+  --box0: #e05555;
+  --box1: #e8853d;
+  --box2: #e8c43d;
+  --box3: #7cc06e;
+  --box4: #2ea95c;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -54,8 +58,12 @@
   --highlight-stroke: #c77d10;
   --done-correct: #1f4a30;
   --done-wrong: #4a1f1f;
-  --radius: 10px;
   --shadow: 0 2px 16px rgba(0,0,0,.3);
+  --box0: #c04040;
+  --box1: #c06a28;
+  --box2: #b89a20;
+  --box3: #4a9040;
+  --box4: #208040;
   color-scheme: dark;
 }}
 :root[data-theme="dark"] {
@@ -79,8 +87,12 @@
   --highlight-stroke: #c77d10;
   --done-correct: #1f4a30;
   --done-wrong: #4a1f1f;
-  --radius: 10px;
   --shadow: 0 2px 16px rgba(0,0,0,.3);
+  --box0: #c04040;
+  --box1: #c06a28;
+  --box2: #b89a20;
+  --box3: #4a9040;
+  --box4: #208040;
   color-scheme: dark;
 }
 
@@ -155,10 +167,7 @@ main {
   min-width: 0;
   position: relative;
 }
-#map-panel svg {
-  width: 100%;
-  height: 100%;
-}
+#map-panel svg { width: 100%; height: 100%; }
 .country-path {
   fill: var(--country-fill);
   stroke: var(--country-stroke);
@@ -167,11 +176,7 @@ main {
   transition: fill .2s;
 }
 .country-path:hover { fill: var(--country-hover); }
-.country-path.highlighted {
-  fill: var(--highlight);
-  stroke: var(--highlight-stroke);
-  stroke-width: 1.5;
-}
+.country-path.highlighted { fill: var(--highlight); stroke: var(--highlight-stroke); stroke-width: 1.5; }
 .country-path.done-correct { fill: var(--done-correct); }
 .country-path.done-wrong { fill: var(--done-wrong); }
 .country-path.click-mode { cursor: pointer; }
@@ -196,6 +201,7 @@ main {
   background: var(--surface);
   border-left: 1px solid var(--bg-deep);
   overflow-y: auto;
+  position: relative;
 }
 .quiz-inner {
   padding: 24px 20px;
@@ -229,11 +235,7 @@ main {
 }
 
 .input-group { display: flex; flex-direction: column; gap: 6px; }
-.input-group label {
-  font-size: .82rem;
-  font-weight: 700;
-  color: var(--text-muted);
-}
+.input-group label { font-size: .82rem; font-weight: 700; color: var(--text-muted); }
 .input-group input {
   padding: 10px 14px;
   border: 2px solid var(--bg-deep);
@@ -260,12 +262,8 @@ main {
   cursor: pointer;
   transition: all .15s;
 }
-.btn-primary {
-  background: var(--accent);
-  color: #fff;
-}
+.btn-primary { background: var(--accent); color: #fff; }
 .btn-primary:hover { background: var(--accent-hover); }
-.btn-primary:disabled { opacity: .5; cursor: default; }
 .btn-secondary {
   background: var(--surface-alt);
   color: var(--text);
@@ -312,6 +310,44 @@ main {
   border-radius: 3px;
   transition: width .3s ease;
   width: 0%;
+}
+
+.srs-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-deep);
+}
+.srs-bar span {
+  transition: width .4s ease;
+  min-width: 0;
+}
+.srs-bar .b0 { background: var(--box0); }
+.srs-bar .b1 { background: var(--box1); }
+.srs-bar .b2 { background: var(--box2); }
+.srs-bar .b3 { background: var(--box3); }
+.srs-bar .b4 { background: var(--box4); }
+
+.srs-legend {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.srs-legend span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: .7rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.srs-legend .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
 }
 
 .summary-score {
@@ -385,6 +421,23 @@ main {
   z-index: 15;
 }
 
+.btn-reset-srs {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: .65rem;
+  font-family: inherit;
+  cursor: pointer;
+  opacity: .4;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: opacity .15s;
+}
+.btn-reset-srs:hover { opacity: 1; background: var(--error-light); color: var(--error); }
+
 @media (max-width: 720px) {
   main { flex-direction: column; }
   #map-panel { height: 45%; flex: none; }
@@ -425,8 +478,22 @@ main {
               Een land licht op — typ de hoofdstad.
             </p>
           </div>
-          <div style="text-align:center; color:var(--text-muted); font-size:.85rem;" id="active-count"></div>
-          <button class="btn btn-primary" id="btn-start">Start de quiz</button>
+          <div id="srs-info" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="score-row">
+              <span class="label">Geleerd</span>
+              <span class="value" id="srs-learned">0 / 0</span>
+            </div>
+            <div class="srs-bar" id="srs-bar-start"></div>
+            <div class="srs-legend">
+              <span><span class="dot" style="background:var(--box0)"></span> Nieuw</span>
+              <span><span class="dot" style="background:var(--box1)"></span> 1</span>
+              <span><span class="dot" style="background:var(--box2)"></span> 2</span>
+              <span><span class="dot" style="background:var(--box3)"></span> 3</span>
+              <span><span class="dot" style="background:var(--box4)"></span> Geleerd</span>
+            </div>
+          </div>
+          <div style="text-align:center; color:var(--text-muted); font-size:.82rem;" id="round-info"></div>
+          <button class="btn btn-primary" id="btn-start">Start ronde</button>
         </div>
 
         <div class="screen" id="screen-question">
@@ -449,12 +516,16 @@ main {
 
           <div class="score-bar">
             <div class="score-row">
-              <span class="label">Score</span>
-              <span class="value" id="score-text">0 / 0</span>
+              <span class="label">Ronde</span>
+              <span class="value" id="score-text">0 / 10</span>
             </div>
             <div class="score-row">
               <span class="label">Reeks</span>
               <span class="value" id="streak-text">0</span>
+            </div>
+            <div class="score-row">
+              <span class="label">Geleerd</span>
+              <span class="value" id="learned-text">0 / 0</span>
             </div>
             <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
           </div>
@@ -476,31 +547,48 @@ main {
               <span class="label">Reeks</span>
               <span class="value" id="click-streak-text">0</span>
             </div>
+            <div class="score-row">
+              <span class="label">Geleerd</span>
+              <span class="value" id="click-learned-text">0 / 0</span>
+            </div>
             <div class="progress-track"><div class="progress-fill" id="click-progress-fill"></div></div>
           </div>
         </div>
 
         <div class="screen" id="screen-summary">
           <div style="text-align:center; padding:10px 0;">
-            <div style="font-size:2.5rem;">🏆</div>
-            <h2 style="font-size:1.1rem; font-weight:700; margin-top:4px;">Quiz voltooid!</h2>
+            <div style="font-size:2.5rem;" id="summary-emoji">🏆</div>
+            <h2 style="font-size:1.1rem; font-weight:700; margin-top:4px;" id="summary-title">Ronde voltooid!</h2>
           </div>
           <div class="summary-score" id="summary-score"></div>
           <div class="summary-label" id="summary-label"></div>
+          <div style="display:flex; flex-direction:column; gap:6px; margin-top:4px;">
+            <div class="score-row">
+              <span class="label">Geleerd</span>
+              <span class="value" id="summary-learned">0 / 0</span>
+            </div>
+            <div class="srs-bar" id="srs-bar-summary"></div>
+          </div>
           <div id="wrong-list-container" style="display:none;">
             <p class="question-label" style="margin-bottom:6px;">Fout beantwoord</p>
             <div class="wrong-list" id="wrong-list"></div>
           </div>
-          <button class="btn btn-primary" id="btn-restart">Opnieuw spelen</button>
+          <button class="btn btn-primary" id="btn-restart">Volgende ronde</button>
         </div>
 
       </div>
+      <button class="btn-reset-srs" id="btn-reset-srs" title="Wis alle voortgang">reset</button>
     </div>
   </main>
 </div>
 
 <script>
 (async function() {
+
+const ROUND_SIZE = 10;
+const MAX_BOX = 4;
+const WEIGHTS = [16, 8, 4, 2, 1];
+const STORAGE_KEY = 'europa-srs';
 
 const [landenData, topoData] = await Promise.all([
   fetch('landen.json').then(r => r.json()),
@@ -526,29 +614,94 @@ const capitalCoords = {
   "BY":[27.57,53.90],"AT":[16.37,48.21]
 };
 
+/* ── SRS ── */
+function srsLoad(mode) {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return data[mode] || {};
+  } catch { return {}; }
+}
+
+function srsSave(mode, boxes) {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    data[mode] = boxes;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch {}
+}
+
+function srsReset() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch {}
+}
+
+function srsGetBox(boxes, code) {
+  return boxes[code] ?? 0;
+}
+
+function srsSetBox(boxes, code, box) {
+  boxes[code] = Math.max(0, Math.min(MAX_BOX, box));
+}
+
+function srsCounts(boxes) {
+  const counts = [0, 0, 0, 0, 0];
+  activeLanden.forEach(l => { counts[srsGetBox(boxes, l.code)]++; });
+  return counts;
+}
+
+function srsPickRound(boxes, size) {
+  const pool = activeLanden.map(l => ({
+    country: l,
+    weight: WEIGHTS[srsGetBox(boxes, l.code)]
+  }));
+  const picked = [];
+  for (let i = 0; i < Math.min(size, pool.length); i++) {
+    const totalWeight = pool.reduce((s, p) => s + p.weight, 0);
+    let r = Math.random() * totalWeight;
+    let idx = 0;
+    for (let j = 0; j < pool.length; j++) {
+      r -= pool[j].weight;
+      if (r <= 0) { idx = j; break; }
+    }
+    picked.push(pool[idx].country);
+    pool.splice(idx, 1);
+  }
+  return picked;
+}
+
+function renderSrsBar(containerId, boxes) {
+  const counts = srsCounts(boxes);
+  const total = activeLanden.length;
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  for (let i = 0; i <= MAX_BOX; i++) {
+    const span = document.createElement('span');
+    span.className = `b${i}`;
+    span.style.width = total > 0 ? (counts[i] / total * 100) + '%' : '0%';
+    container.appendChild(span);
+  }
+}
+
+function learnedCount(boxes) {
+  return activeLanden.filter(l => srsGetBox(boxes, l.code) >= MAX_BOX).length;
+}
+
+/* ── map ── */
 const svg = d3.select('#map');
 const mapPanel = document.getElementById('map-panel');
 
 const features = topojson.feature(topoData, topoData.objects.countries).features;
-const euroFeatures = features.filter(f => {
-  return landenByNum[f.id] || f.properties?.name === 'Kosovo';
-});
+const euroFeatures = features.filter(f => landenByNum[f.id] || f.properties?.name === 'Kosovo');
 
 function getFeatureId(f) {
   if (f.properties?.name === 'Kosovo') return 'XKX';
   return f.id;
 }
 
-const projection = d3.geoMercator()
-  .center([15, 54])
-  .scale(1)
-  .translate([0, 0]);
-
+const projection = d3.geoMercator().center([15, 54]).scale(1).translate([0, 0]);
 const europeBounds = {
   type: 'Feature',
   geometry: { type: 'Polygon', coordinates: [[[-25,34],[-25,72],[50,72],[50,34],[-25,34]]] }
 };
-
 const path = d3.geoPath().projection(projection);
 
 function fitMap() {
@@ -574,8 +727,7 @@ const zoomGroup = svg.append('g').attr('clip-path','url(#map-clip)');
 
 const countryPaths = zoomGroup.append('g').attr('class','countries');
 countryPaths.selectAll('path')
-  .data(euroFeatures)
-  .join('path')
+  .data(euroFeatures).join('path')
   .attr('class', 'country-path')
   .attr('data-num', d => getFeatureId(d))
   .on('click', function(e, d) {
@@ -604,32 +756,20 @@ markers.selectAll('circle')
 fitMap();
 window.addEventListener('resize', fitMap);
 
-const zoom = d3.zoom()
-  .scaleExtent([0.8, 10])
-  .on('zoom', (event) => { zoomGroup.attr('transform', event.transform); });
+const zoom = d3.zoom().scaleExtent([0.8, 10]).on('zoom', (event) => { zoomGroup.attr('transform', event.transform); });
 svg.call(zoom);
 
 document.getElementById('btn-zoom-in').addEventListener('click', () => svg.transition().duration(250).call(zoom.scaleBy, 1.5));
 document.getElementById('btn-zoom-out').addEventListener('click', () => svg.transition().duration(250).call(zoom.scaleBy, 1/1.5));
 document.getElementById('btn-zoom-reset').addEventListener('click', () => svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity));
 
+/* ── helpers ── */
 function normalize(s) {
   return s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
 function getFlag(code) {
-  return [...code.toUpperCase()].map(c =>
-    String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65)
-  ).join('');
-}
-
-function shuffle(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
+  return [...code.toUpperCase()].map(c => String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65)).join('');
 }
 
 function highlightCountry(num) {
@@ -639,22 +779,20 @@ function highlightCountry(num) {
   svg.selectAll(`.country-path[data-num="${num}"]`).classed('highlighted', true);
   svg.selectAll(`.country-marker[data-num="${num}"]`).classed('highlighted', true);
 }
-
 function markCountry(num, correct) {
   const cls = correct ? 'done-correct' : 'done-wrong';
   svg.selectAll(`[data-num="${num}"]`).classed('highlighted', false).classed(cls, true);
 }
-
 function setClickMode(on) {
   svg.selectAll('.country-path').classed('click-mode', on);
   svg.selectAll('.country-marker').classed('click-mode', on);
 }
-
 function resetMapStyles() {
   svg.selectAll('.country-path, .country-marker')
     .classed('highlighted done-correct done-wrong click-mode', false);
 }
 
+/* ── state ── */
 const state = {
   mode: 'capitals',
   running: false,
@@ -662,8 +800,10 @@ const state = {
   current: null,
   correct: 0,
   total: 0,
+  roundSize: 0,
   streak: 0,
   wrongs: [],
+  boxes: {},
   clickAnswered: new Set(),
   clickCurrent: null,
   answered: false
@@ -674,6 +814,7 @@ function showScreen(id) {
   document.getElementById(id).classList.add('active');
 }
 
+/* ── mode tabs ── */
 const descriptions = {
   capitals: 'Een land licht op — typ de hoofdstad.',
   both: 'Een land licht op — typ de naam en de hoofdstad.',
@@ -687,16 +828,33 @@ document.querySelectorAll('.mode-tab').forEach(tab => {
     tab.classList.add('active');
     state.mode = tab.dataset.mode;
     document.getElementById('start-description').textContent = descriptions[state.mode];
+    updateStartScreen();
   });
 });
 
-document.getElementById('active-count').textContent = `${activeLanden.length} landen actief`;
+function updateStartScreen() {
+  const boxes = srsLoad(state.mode);
+  const learned = learnedCount(boxes);
+  const total = activeLanden.length;
+  document.getElementById('srs-learned').textContent = `${learned} / ${total}`;
+  renderSrsBar('srs-bar-start', boxes);
 
+  if (learned >= total) {
+    document.getElementById('round-info').textContent = 'Alles geleerd! Blijf oefenen om het te onthouden.';
+  } else {
+    const roundSize = Math.min(ROUND_SIZE, total);
+    document.getElementById('round-info').textContent = `Ronde van ${roundSize} vragen — moeilijke landen komen vaker terug.`;
+  }
+}
+
+updateStartScreen();
+
+/* ── start ── */
 document.getElementById('btn-start').addEventListener('click', startQuiz);
 
 function startQuiz() {
   state.running = true;
-  state.queue = shuffle(activeLanden);
+  state.boxes = srsLoad(state.mode);
   state.current = null;
   state.correct = 0;
   state.total = 0;
@@ -707,14 +865,17 @@ function startQuiz() {
   state.answered = false;
 
   resetMapStyles();
-
   document.querySelectorAll('.mode-tab').forEach(t => t.style.pointerEvents = 'none');
 
   if (state.mode === 'click') {
+    state.roundSize = activeLanden.length;
     setClickMode(true);
     showScreen('screen-click-idle');
     updateScore();
   } else {
+    const round = srsPickRound(state.boxes, ROUND_SIZE);
+    state.queue = round.reverse();
+    state.roundSize = round.length;
     showScreen('screen-question');
     setupQuestionUI();
     nextQuestion();
@@ -750,27 +911,21 @@ function nextQuestion() {
 
   highlightCountry(state.current.num);
 
-  if (state.mode === 'both') {
-    inputLand.focus();
-  } else {
-    inputHoofdstad.focus();
-  }
+  if (state.mode === 'both') inputLand.focus();
+  else inputHoofdstad.focus();
 }
 
+/* ── click mode ── */
 function selectClickCountry(num) {
   const c = landenByNum[num];
   if (!c) return;
-
   state.clickCurrent = c;
   state.answered = false;
-
   highlightCountry(num);
-
   showScreen('screen-question');
   document.getElementById('group-land').style.display = 'flex';
   document.getElementById('q-country').style.display = 'none';
   document.getElementById('q-flag').textContent = getFlag(c.code);
-
   const inputLand = document.getElementById('input-land');
   const inputHoofdstad = document.getElementById('input-hoofdstad');
   inputLand.value = '';
@@ -781,10 +936,10 @@ function selectClickCountry(num) {
   document.getElementById('feedback').style.display = 'none';
   document.getElementById('btn-next').style.display = 'none';
   document.getElementById('btn-check').style.display = 'block';
-
   inputLand.focus();
 }
 
+/* ── check answer ── */
 document.getElementById('btn-check').addEventListener('click', checkAnswer);
 
 function checkAnswer() {
@@ -811,32 +966,34 @@ function checkAnswer() {
 
   const allCorrect = hoofdstadCorrect && landCorrect;
   state.total++;
+
+  const curBox = srsGetBox(state.boxes, c.code);
   if (allCorrect) {
     state.correct++;
     state.streak++;
-    fb.textContent = 'Juist!';
+    srsSetBox(state.boxes, c.code, curBox + 1);
+    fb.textContent = curBox + 1 >= MAX_BOX ? 'Juist! ✓ Geleerd!' : 'Juist!';
     fb.className = 'feedback show correct';
   } else {
     state.streak = 0;
+    srsSetBox(state.boxes, c.code, 0);
     let answer = needLand ? `${c.land} — ${c.hoofdstad}` : c.hoofdstad;
     fb.textContent = `Fout. Het was: ${answer}`;
     fb.className = 'feedback show wrong';
     state.wrongs.push(c);
   }
   fb.style.display = 'block';
+  srsSave(state.mode, state.boxes);
 
   markCountry(c.num, allCorrect);
-
   document.getElementById('btn-check').style.display = 'none';
   document.getElementById('btn-next').style.display = 'block';
 
-  if (isClick) {
-    state.clickAnswered.add(c.num);
-  }
-
+  if (isClick) state.clickAnswered.add(c.num);
   updateScore();
 }
 
+/* ── next ── */
 document.getElementById('btn-next').addEventListener('click', () => {
   if (state.mode === 'click') {
     if (state.clickAnswered.size >= activeLanden.length) return endQuiz();
@@ -847,6 +1004,7 @@ document.getElementById('btn-next').addEventListener('click', () => {
   }
 });
 
+/* ── enter key ── */
 document.getElementById('input-hoofdstad').addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     if (!state.answered) checkAnswer();
@@ -854,26 +1012,28 @@ document.getElementById('input-hoofdstad').addEventListener('keydown', e => {
   }
 });
 document.getElementById('input-land').addEventListener('keydown', e => {
-  if (e.key === 'Enter') {
-    document.getElementById('input-hoofdstad').focus();
-  }
+  if (e.key === 'Enter') document.getElementById('input-hoofdstad').focus();
 });
 
+/* ── score ── */
 function updateScore() {
+  const learned = learnedCount(state.boxes);
   const total = activeLanden.length;
-  const answered = state.total;
-  const pct = total > 0 ? (answered / total * 100) : 0;
+  const pct = state.roundSize > 0 ? (state.total / state.roundSize * 100) : 0;
 
   if (state.mode === 'click') {
     document.getElementById('click-score-text').textContent = `${state.correct} / ${state.total}`;
     document.getElementById('click-streak-text').textContent = state.streak;
+    document.getElementById('click-learned-text').textContent = `${learned} / ${total}`;
     document.getElementById('click-progress-fill').style.width = pct + '%';
   }
   document.getElementById('score-text').textContent = `${state.correct} / ${state.total}`;
   document.getElementById('streak-text').textContent = state.streak;
+  document.getElementById('learned-text').textContent = `${learned} / ${total}`;
   document.getElementById('progress-fill').style.width = pct + '%';
 }
 
+/* ── end ── */
 function endQuiz() {
   state.running = false;
   highlightCountry(null);
@@ -881,8 +1041,21 @@ function endQuiz() {
   document.querySelectorAll('.mode-tab').forEach(t => t.style.pointerEvents = '');
 
   const pct = state.total > 0 ? Math.round(state.correct / state.total * 100) : 0;
+  const learned = learnedCount(state.boxes);
+  const total = activeLanden.length;
+
+  if (learned >= total) {
+    document.getElementById('summary-emoji').textContent = '🎉';
+    document.getElementById('summary-title').textContent = 'Alles geleerd!';
+  } else {
+    document.getElementById('summary-emoji').textContent = '🏆';
+    document.getElementById('summary-title').textContent = 'Ronde voltooid!';
+  }
+
   document.getElementById('summary-score').textContent = `${pct}%`;
   document.getElementById('summary-label').textContent = `${state.correct} van ${state.total} goed`;
+  document.getElementById('summary-learned').textContent = `${learned} / ${total}`;
+  renderSrsBar('srs-bar-summary', state.boxes);
 
   const wrongContainer = document.getElementById('wrong-list-container');
   const wrongList = document.getElementById('wrong-list');
@@ -892,11 +1065,7 @@ function endQuiz() {
     state.wrongs.forEach(c => {
       const div = document.createElement('div');
       div.className = 'wrong-item';
-      div.innerHTML = `
-        <span class="wi-flag">${getFlag(c.code)}</span>
-        <span class="wi-text">${c.land}</span>
-        <span class="wi-answer">${c.hoofdstad}</span>
-      `;
+      div.innerHTML = `<span class="wi-flag">${getFlag(c.code)}</span><span class="wi-text">${c.land}</span><span class="wi-answer">${c.hoofdstad}</span>`;
       wrongList.appendChild(div);
     });
   } else {
@@ -908,7 +1077,16 @@ function endQuiz() {
 
 document.getElementById('btn-restart').addEventListener('click', () => {
   resetMapStyles();
+  updateStartScreen();
   showScreen('screen-start');
+});
+
+/* ── reset SRS ── */
+document.getElementById('btn-reset-srs').addEventListener('click', () => {
+  if (confirm('Weet je zeker dat je alle voortgang wilt wissen?')) {
+    srsReset();
+    updateStartScreen();
+  }
 });
 
 })();
