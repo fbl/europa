@@ -1182,7 +1182,7 @@ function nextQuestion() {
   state.current = state.queue.pop();
   state.answered = false;
 
-  document.getElementById('q-flag').textContent = getFlag(state.current.code);
+  document.getElementById('q-flag').textContent = '';
   document.getElementById('q-country').textContent = state.mode === 'capitals' ? state.current.land : '';
 
   const inputHoofdstad = document.getElementById('input-hoofdstad');
@@ -1215,7 +1215,7 @@ function nextWhereIs() {
   state.answered = false;
   state.whereIsShowCapital = Math.random() < 0.5;
 
-  document.getElementById('wi-flag').textContent = getFlag(state.current.code);
+  document.getElementById('wi-flag').textContent = '';
   document.getElementById('wi-name').textContent = state.whereIsShowCapital ? state.current.hoofdstad : state.current.land;
   const fb = document.getElementById('wi-feedback');
   fb.classList.remove('show', 'correct', 'wrong');
@@ -1233,6 +1233,7 @@ function checkWhereIs(clickedNum) {
   const correct = clickedNum === c.num;
   const fb = document.getElementById('wi-feedback');
   const curBox = srsGetBox(state.boxes, c.code);
+  document.getElementById('wi-flag').textContent = getFlag(c.code);
 
   if (correct) {
     state.correct++;
@@ -1273,7 +1274,7 @@ function selectClickCountry(num) {
   showScreen('screen-question');
   document.getElementById('group-land').style.display = 'flex';
   document.getElementById('q-country').style.display = 'none';
-  document.getElementById('q-flag').textContent = getFlag(c.code);
+  document.getElementById('q-flag').textContent = '';
   const inputLand = document.getElementById('input-land');
   const inputHoofdstad = document.getElementById('input-hoofdstad');
   inputLand.value = '';
@@ -1323,6 +1324,7 @@ function checkAnswer() {
   const allCorrect = lettersCorrect && !state.hintUsed;
   state.total++;
   document.getElementById('btn-hint').style.display = 'none';
+  document.getElementById('q-flag').textContent = getFlag(c.code);
 
   const curBox = srsGetBox(state.boxes, c.code);
   if (allCorrect) {
