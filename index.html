@@ -506,6 +506,56 @@ main {
   flex-shrink: 0;
 }
 
+.help-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.5);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.help-overlay.show { display: flex; }
+.help-box {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 24px;
+  max-width: 520px;
+  width: 100%;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0,0,0,.2);
+  position: relative;
+}
+.help-box h2 { font-size: 1.2rem; font-weight: 800; margin-bottom: 12px; }
+.help-box h3 { font-size: .95rem; font-weight: 700; margin-top: 16px; margin-bottom: 6px; color: var(--accent); }
+.help-box p { font-size: .85rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 8px; }
+.help-box ul { font-size: .85rem; color: var(--text); padding-left: 18px; margin-bottom: 8px; }
+.help-box li { margin-bottom: 4px; line-height: 1.5; }
+.help-box li strong { font-weight: 700; }
+.help-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.help-close:hover { background: var(--bg-deep); }
+.help-hint {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  font-size: .6rem;
+  color: var(--text-muted);
+  opacity: .3;
+}
+
 .btn-reset-srs {
   position: absolute;
   bottom: 8px;
@@ -707,9 +757,33 @@ main {
         </div>
 
       </div>
+      <span class="help-hint">? = help</span>
       <button class="btn-reset-srs" id="btn-reset-srs" title="Wis alle voortgang">reset</button>
     </div>
   </main>
+</div>
+
+<div class="help-overlay" id="help-overlay">
+  <div class="help-box">
+    <button class="help-close" id="help-close">&times;</button>
+    <h2>Europa Quiz</h2>
+    <h3>Modi</h3>
+    <ul>
+      <li><strong>Waar is</strong> — een land en hoofdstad worden getoond, klik het juiste land aan op de kaart</li>
+      <li><strong>Klik</strong> — klik zelf een land aan en typ de naam en hoofdstad</li>
+      <li><strong>Hoofdsteden</strong> — een land licht op op de kaart, typ de hoofdstad</li>
+      <li><strong>Land + Hoofdstad</strong> — een land licht op, typ zowel de naam als de hoofdstad</li>
+      <li><strong>Rapport</strong> — bekijk je voortgang</li>
+    </ul>
+    <h3>Rapport</h3>
+    <p>Het rapport toont je voortgang gebaseerd op de Land + Hoofdstad modus. Bovenaan staan statistieken en een kleurenbalk van rood (nieuw) tot groen (geleerd). Daaronder een lijst van alle landen gesorteerd op niveau: landen die je niet kent staan bovenaan.</p>
+    <h3>Spaced repetition</h3>
+    <p>Elk land heeft een doos (0–4). Goed antwoord = één doos omhoog. Fout = terug naar doos 0. Landen in lagere dozen komen vaker terug. Voortgang wordt opgeslagen in je browser. De reset-knop rechtsonder wist alles.</p>
+    <h3>Hints</h3>
+    <p>Bij Hoofdsteden en Land + Hoofdstad kun je op 💡 klikken voor een hint die letter voor letter onthult. Een hint gebruiken telt als fout antwoord.</p>
+    <h3>Sneltoets</h3>
+    <p>Druk op <strong>?</strong> om dit scherm te openen of te sluiten.</p>
+  </div>
 </div>
 
 <script>
@@ -1473,6 +1547,18 @@ document.getElementById('btn-reset-srs').addEventListener('click', () => {
   if (confirm('Weet je zeker dat je alle voortgang wilt wissen?')) {
     srsReset();
     updateStartScreen();
+  }
+});
+
+/* ── help overlay ── */
+const helpOverlay = document.getElementById('help-overlay');
+document.getElementById('help-close').addEventListener('click', () => helpOverlay.classList.remove('show'));
+helpOverlay.addEventListener('click', (e) => { if (e.target === helpOverlay) helpOverlay.classList.remove('show'); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === '?' && document.activeElement.tagName !== 'INPUT') {
+    helpOverlay.classList.toggle('show');
+  } else if (e.key === 'Escape') {
+    helpOverlay.classList.remove('show');
   }
 });
 
