@@ -665,12 +665,12 @@ main {
 
           <div class="input-group" id="group-land" style="display:none;">
             <label for="input-land">Land</label>
-            <input type="text" id="input-land" autocomplete="off" spellcheck="false" placeholder="Typ de naam van het land...">
+            <input type="text" id="input-land" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Typ de naam van het land...">
           </div>
 
           <div class="input-group" id="group-hoofdstad">
             <label for="input-hoofdstad">Hoofdstad</label>
-            <input type="text" id="input-hoofdstad" autocomplete="off" spellcheck="false" placeholder="Typ de hoofdstad...">
+            <input type="text" id="input-hoofdstad" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Typ de hoofdstad...">
           </div>
 
           <div class="btn-row">
@@ -744,6 +744,7 @@ main {
         </div>
 
         <div class="screen" id="screen-report">
+          <p style="text-align:center; color:var(--text-muted); font-size:.75rem; font-weight:600; margin-bottom:4px;">Gebaseerd op Land + Hoofdstad</p>
           <div class="report-stats" id="report-stats"></div>
           <div class="srs-bar" id="srs-bar-report"></div>
           <div class="srs-legend">
@@ -1006,6 +1007,23 @@ function highlightDiff(correct, input) {
 
 function getFlag(code) {
   return [...code.toUpperCase()].map(c => String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65)).join('');
+}
+
+function panToIfNeeded(num) {
+  const country = landenByNum[num];
+  if (!country || !capitalCoords[country.code]) return;
+  const [px, py] = projection(capitalCoords[country.code]);
+  const t = d3.zoomTransform(svg.node());
+  const sx = px * t.k + t.x;
+  const sy = py * t.k + t.y;
+  const w = mapPanel.clientWidth - 32;
+  const h = mapPanel.clientHeight - 32;
+  const margin = 60;
+  if (sx < margin || sx > w - margin || sy < margin || sy > h - margin) {
+    const newX = w / 2 - px * t.k;
+    const newY = h / 2 - py * t.k;
+    svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity.translate(newX, newY).scale(t.k));
+  }
 }
 
 function highlightCountry(num) {
@@ -1274,6 +1292,7 @@ function nextQuestion() {
   state.hintUsed = false;
 
   highlightCountry(state.current.num);
+  panToIfNeeded(state.current.num);
 
   if (state.mode === 'both') inputLand.focus();
   else inputHoofdstad.focus();
@@ -1321,6 +1340,7 @@ function checkWhereIs(clickedNum) {
     fb.className = 'feedback show wrong';
     markCountry(clickedNum, false);
     highlightCountry(c.num);
+    panToIfNeeded(c.num);
     document.getElementById('wi-btn-next').style.display = 'block';
   }
   fb.style.display = 'block';
