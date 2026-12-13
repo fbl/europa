@@ -1067,17 +1067,11 @@ const BOX_COLORS = ['var(--box0)','var(--box1)','var(--box2)','var(--box3)','var
 const BOX_LABELS = ['Nieuw','Doos 1','Doos 2','Doos 3','Geleerd'];
 
 function showReport() {
-  const boxesCap = srsLoad('capitals');
-  const boxesBoth = srsLoad('both');
-  const boxesClick = srsLoad('click');
+  const boxes = srsLoad('both');
 
   const combined = {};
   activeLanden.forEach(l => {
-    combined[l.code] = Math.max(
-      srsGetBox(boxesCap, l.code),
-      srsGetBox(boxesBoth, l.code),
-      srsGetBox(boxesClick, l.code)
-    );
+    combined[l.code] = srsGetBox(boxes, l.code);
   });
 
   const total = activeLanden.length;
